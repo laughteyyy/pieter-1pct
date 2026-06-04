@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1% Better Daily — Pieter</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0d0d0f; --surface:#141416; --card:#1a1a1e; --border:#2a2a30;
+    --accent:#c8a96e; --text:#e8e4dc; --muted:#6b6870; --done:#7eb8a0;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; padding:0 0 80px; }
+  body::before { content:''; position:fixed; inset:0; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E"); pointer-events:none; z-index:0; opacity:0.4; }
+  .container { max-width:480px; margin:0 auto; padding:0 20px; position:relative; z-index:1; }
+  header { padding:48px 20px 28px; max-width:480px; margin:0 auto; position:relative; z-index:1; }
+  .header-label { font-size:11px; letter-spacing:0.2em; text-transform:uppercase; color:var(--accent); margin-bottom:10px; }
+  header h1 { font-family:'Playfair Display',serif; font-size:clamp(26px,7vw,34px); font-weight:700; line-height:1.15; letter-spacing:-0.02em; }
+  header h1 em { font-style:italic; color:var(--accent); }
+  .date-row { display:flex; align-items:center; justify-content:space-between; margin-top:16px; }
+  .date-badge { font-size:12px; color:var(--muted); font-weight:300; }
+  .streak-badge { display:flex; align-items:center; gap:6px; background:rgba(200,169,110,0.12); border:1px solid rgba(200,169,110,0.25); border-radius:20px; padding:5px 12px; font-size:12px; color:var(--accent); font-weight:500; }
+  .sync-bar { display:flex; align-items:center; gap:8px; padding:0 20px 12px; max-width:480px; margin:0 auto; position:relative; z-index:1; }
+  .sync-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); flex-shrink:0; transition:background 0.3s; }
+  .sync-dot.online { background:var(--done); }
+  .sync-dot.syncing { background:var(--accent); animation:pulse 1s infinite; }
+  .sync-dot.error { background:#e07070; }
+  .sync-text { font-size:11px; color:var(--muted); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  /* LOGIN */
+  .login-screen { position:fixed; inset:0; background:var(--bg); z-index:50; display:flex; align-items:center; justify-content:center; flex-direction:column; padding:40px; text-align:center; }
+  .login-screen h2 { font-family:'Playfair Display',serif; font-size:26px; margin-bottom:10px; }
+  .login-screen p { font-size:14px; color:var(--muted); line-height:1.6; margin-bottom:32px; }
+  .google-btn { display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px 24px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:15px; font-weight:500; cursor:pointer; transition:all 0.2s; }
+  .google-btn:hover { border-color:var(--accent); transform:translateY(-1px); }
+  .google-logo { width:20px; height:20px; }
+  /* PROGRESS */
+  .progress-section { display:flex; align-items:center; gap:24px; background:var(--card); border:1px solid var(--border); border-radius:20px; padding:22px; margin-bottom:24px; }
+  .ring-wrap { flex-shrink:0; position:relative; width:84px; height:84px; }
+  .ring-wrap svg { transform:rotate(-90deg); }
+  .ring-bg { fill:none; stroke:var(--border); stroke-width:6; }
+  .ring-fill { fill:none; stroke:var(--accent); stroke-width:6; stroke-linecap:round; stroke-dasharray:226; stroke-dashoffset:226; transition:stroke-dashoffset 0.8s cubic-bezier(0.4,0,0.2,1); }
+  .ring-text { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-family:'Playfair Display',serif; }
+  .ring-num { font-size:22px; font-weight:700; line-height:1; }
+  .ring-label { font-size:10px; color:var(--muted); font-style:italic; }
+  .progress-info h3 { font-family:'Playfair Display',serif; font-size:17px; margin-bottom:5px; }
+  .progress-info p { font-size:12px; color:var(--muted); line-height:1.5; }
+  /* WEEK */
+  .week-row { display:flex; gap:5px; margin-bottom:26px; justify-content:center; }
+  .week-dot { width:38px; height:38px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; border:1px solid var(--border); color:var(--muted); background:var(--surface); transition:all 0.2s; gap:2px; }
+  .week-dot .wd-day { font-size:9px; }
+  .week-dot .wd-num { font-size:13px; font-weight:600; }
+  .week-dot.today { border-color:var(--accent); color:var(--accent); }
+  .week-dot.logged { background:rgba(126,184,160,0.12); border-color:rgba(126,184,160,0.35); color:var(--done); }
+  .week-dot.full { background:rgba(200,169,110,0.12); border-color:rgba(200,169,110,0.35); color:var(--accent); }
+  /* HABITS */
+  .section-label { font-size:11px; letter-spacing:0.18em; text-transform:uppercase; color:var(--muted); margin-bottom:12px; }
+  .habits-list { display:flex; flex-direction:column; gap:10px; margin-bottom:28px; }
+  .habit-card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:16px 18px; cursor:pointer; transition:all 0.3s; user-select:none; -webkit-tap-highlight-color:transparent; position:relative; overflow:hidden; }
+  .habit-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--done); opacity:0; transition:opacity 0.3s; }
+  .habit-card.done { border-color:rgba(126,184,160,0.28); background:rgba(126,184,160,0.05); }
+  .habit-card.done::before { opacity:1; }
+  .habit-card:active { transform:scale(0.985); }
+  .habit-top { display:flex; align-items:flex-start; gap:12px; }
+  .habit-icon { font-size:22px; line-height:1; flex-shrink:0; margin-top:2px; }
+  .habit-body { flex:1; }
+  .habit-title { font-size:14px; font-weight:500; margin-bottom:2px; transition:color 0.3s; }
+  .habit-card.done .habit-title { color:var(--done); }
+  .habit-sub { font-size:11px; color:var(--muted); font-weight:300; line-height:1.4; }
+  .habit-check { width:25px; height:25px; border:2px solid var(--border); border-radius:50%; display:flex; align-items:center; justify-content:center; transition:all 0.3s; flex-shrink:0; }
+  .habit-card.done .habit-check { background:var(--done); border-color:var(--done); }
+  .check-icon { opacity:0; font-size:13px; transition:opacity 0.2s; color:#0d0d0f; }
+  .habit-card.done .check-icon { opacity:1; }
+  .note-area { max-height:0; overflow:hidden; transition:max-height 0.4s cubic-bezier(0.4,0,0.2,1); }
+  .note-area.open { max-height:110px; }
+  .note-input { width:100%; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:10px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:13px; padding:9px 13px; margin-top:10px; resize:none; outline:none; transition:border-color 0.2s; line-height:1.5; }
+  .note-input::placeholder { color:var(--muted); }
+  .note-input:focus { border-color:var(--accent); }
+  /* EVENING */
+  .evening-card { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:20px; margin-bottom:28px; }
+  .evening-header { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+  .evening-title { font-family:'Playfair Display',serif; font-size:16px; }
+  .log-row { margin-bottom:13px; }
+  .log-label { font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; display:flex; align-items:center; gap:5px; }
+  .log-input { width:100%; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:10px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:13px; padding:9px 13px; resize:none; outline:none; transition:border-color 0.2s; line-height:1.5; }
+  .log-input::placeholder { color:var(--muted); }
+  .log-input:focus { border-color:var(--accent); }
+  /* SAVE */
+  .save-btn { width:100%; background:var(--accent); color:#0d0d0f; border:none; border-radius:14px; padding:16px; font-family:'DM Sans',sans-serif; font-size:15px; font-weight:500; cursor:pointer; transition:all 0.2s; margin-bottom:24px; }
+  .save-btn:hover { background:#d4b87a; transform:translateY(-1px); }
+  .save-btn:active { transform:scale(0.99); }
+  .save-btn:disabled { opacity:0.6; cursor:not-allowed; transform:none; }
+  /* HISTORY */
+  .history-toggle { width:100%; background:transparent; border:1px solid var(--border); border-radius:12px; color:var(--muted); font-family:'DM Sans',sans-serif; font-size:13px; padding:12px 16px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; transition:all 0.2s; }
+  .history-toggle:hover { border-color:var(--accent); color:var(--text); }
+  .history-list { display:none; flex-direction:column; gap:10px; margin-top:12px; }
+  .history-list.open { display:flex; }
+  .history-item { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px 16px; }
+  .history-date { font-size:11px; color:var(--accent); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:8px; }
+  .history-habits { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px; }
+  .history-tag { font-size:11px; padding:3px 8px; border-radius:20px; background:rgba(126,184,160,0.1); color:var(--done); border:1px solid rgba(126,184,160,0.2); }
+  .history-log-item { font-size:12px; color:var(--muted); line-height:1.6; }
+  .history-log-item strong { color:var(--text); font-weight:500; }
+  /* USER BAR */
+  .user-bar { display:flex; align-items:center; justify-content:space-between; padding:0 20px 16px; max-width:480px; margin:0 auto; position:relative; z-index:1; }
+  .user-info { display:flex; align-items:center; gap:8px; }
+  .user-avatar { width:28px; height:28px; border-radius:50%; border:1px solid var(--border); }
+  .user-name { font-size:12px; color:var(--muted); }
+  .logout-btn { font-size:11px; color:var(--muted); background:none; border:1px solid var(--border); border-radius:8px; padding:4px 10px; cursor:pointer; font-family:'DM Sans',sans-serif; transition:all 0.2s; }
+  .logout-btn:hover { color:var(--text); border-color:var(--muted); }
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(80px); background:var(--accent); color:#0d0d0f; padding:12px 22px; border-radius:40px; font-size:14px; font-weight:500; z-index:100; transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1); white-space:nowrap; pointer-events:none; }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+  .hidden { display:none !important; }
+  @keyframes popIn { 0%{transform:scale(0.8);opacity:0} 70%{transform:scale(1.1)} 100%{transform:scale(1);opacity:1} }
+  .habit-card.just-done .habit-check { animation:popIn 0.35s cubic-bezier(0.34,1.56,0.64,1); }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-screen" id="loginScreen">
+  <div style="font-size:48px;margin-bottom:20px">🌿</div>
+  <h2>1% Better Daily</h2>
+  <p>Masuk dulu biar data lu tersimpan<br>di cloud dan bisa diakses dari mana aja.</p>
+  <button class="google-btn" id="loginBtn">
+    <svg class="google-logo" viewBox="0 0 24 24">
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+    </svg>
+    Masuk dengan Google
+  </button>
+</div>
+
+<!-- MAIN APP -->
+<div id="mainApp" class="hidden">
+  <header>
+    <div class="header-label">Daily Tracker</div>
+    <h1>1% <em>Better</em><br>Every Day</h1>
+    <div class="date-row">
+      <span class="date-badge" id="dateDisplay"></span>
+      <div class="streak-badge">🔥 <span id="streakCount">0</span> hari</div>
+    </div>
+  </header>
+  <div class="user-bar">
+    <div class="user-info">
+      <img class="user-avatar" id="userAvatar" src="" alt="">
+      <span class="user-name" id="userName"></span>
+    </div>
+    <button class="logout-btn" id="logoutBtn">Keluar</button>
+  </div>
+  <div class="sync-bar">
+    <div class="sync-dot" id="syncDot"></div>
+    <span class="sync-text" id="syncText">Menghubungkan...</span>
+  </div>
+  <div class="container">
+    <div style="height:8px"></div>
+    <div class="progress-section">
+      <div class="ring-wrap">
+        <svg width="84" height="84" viewBox="0 0 84 84">
+          <circle class="ring-bg" cx="42" cy="42" r="36"/>
+          <circle class="ring-fill" id="ringFill" cx="42" cy="42" r="36"/>
+        </svg>
+        <div class="ring-text">
+          <span class="ring-num" id="doneCount">0</span>
+          <span class="ring-label">dari 5</span>
+        </div>
+      </div>
+      <div class="progress-info">
+        <h3 id="progressTitle">Hari ini menanti</h3>
+        <p id="progressSub">Mulai dengan satu kebiasaan kecil.</p>
+      </div>
+    </div>
+    <div class="week-row" id="weekRow"></div>
+    <div class="section-label">5 Kebiasaan Mini</div>
+    <div class="habits-list" id="habitsList"></div>
+    <div class="section-label">Evaluasi Malam</div>
+    <div class="evening-card">
+      <div class="evening-header">
+        <span style="font-size:20px">🌙</span>
+        <span class="evening-title">3 Baris Sebelum Tidur</span>
+      </div>
+      <div class="log-row">
+        <div class="log-label"><span>🙏</span> Syukur hari ini</div>
+        <textarea class="log-input" id="logSyukur" rows="2" placeholder="Bisa ngajar PT hari ini..."></textarea>
+      </div>
+      <div class="log-row">
+        <div class="log-label"><span>💭</span> Pergumulan hari ini</div>
+        <textarea class="log-input" id="logGumul" rows="2" placeholder="Masih kepikiran soal..."></textarea>
+      </div>
+      <div class="log-row">
+        <div class="log-label"><span>🎯</span> Fokus besok</div>
+        <textarea class="log-input" id="logBesok" rows="2" placeholder="Cari 1 ide video Shorts..."></textarea>
+      </div>
+    </div>
+    <button class="save-btn" id="saveBtn">Simpan Hari Ini ✦</button>
+    <div style="margin-bottom:24px">
+      <button class="history-toggle" id="historyToggle">
+        <span>📅 Riwayat perjalanan</span>
+        <span id="histArrow">▾</span>
+      </button>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+// Firebase SDK v12
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut as fbSignOut } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, collection, getDocs, orderBy, query, limit } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDJn8E9ggrJM1pSKsoR_rpQOo4hNz_5JPQ",
+  authDomain: "pieter-up-29d13.firebaseapp.com",
+  projectId: "pieter-up-29d13",
+  storageBucket: "pieter-up-29d13.firebasestorage.app",
+  messagingSenderId: "98449921940",
+  appId: "1:98449921940:web:bc3590c104737d3daae181"
+};
+
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db   = getFirestore(app);
+
+const HABITS = [
+  { id:'teduh',  icon:'📖', title:'Saat Teduh',           sub:'Tulis 1 kalimat dari saat teduh hari ini', placeholder:'"Hari ini Tuhan ingetin gua tentang..."' },
+  { id:'saving', icon:'💰', title:'Dana Masa Depan',       sub:'Sisihkan Rp10.000–Rp20.000 hari ini',      placeholder:'Berapa yang disisihkan hari ini?' },
+  { id:'konten', icon:'🎥', title:'Ide Konten',            sub:'Catat 1 ide konten baru',                  placeholder:'"Kenapa doa terasa kosong?"' },
+  { id:'pasang', icon:'❤️', title:'Perhatian ke Pasangan', sub:'Kirim 1 pesan tulus hari ini',             placeholder:'"Hari ini gua doain lu..."' },
+  { id:'eval',   icon:'🧠', title:'Evaluasi 3 Menit',      sub:'Refleksi singkat sebelum tidur',           placeholder:'Apa yang berhasil hari ini?' },
+];
+const DAYS     = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+const today    = new Date();
+const todayKey = today.toISOString().split('T')[0];
+let currentUser = null;
+let todayData   = { habits:{}, notes:{}, log:{} };
+let saveTimer   = null;
+
+const $  = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function setSyncStatus(state, text) {
+  $('syncDot').className = 'sync-dot ' + state;
+  $('syncText').textContent = text;
+}
+
+// ── AUTH ──
+$('loginBtn').addEventListener('click', async () => {
+  try {
+    const provider = new GoogleAuthProvider();
+    await signInWithPopup(auth, provider);
+  } catch(e) {
+    console.error(e);
+    showToast('Login gagal: ' + e.message);
+  }
+});
+
+$('logoutBtn').addEventListener('click', () => fbSignOut(auth));
+
+onAuthStateChanged(auth, user => {
+  if (user) {
+    currentUser = user;
+    $('loginScreen').classList.add('hidden');
+    $('mainApp').classList.remove('hidden');
+    $('userAvatar').src = user.photoURL || '';
+    $('userName').textContent = user.displayName || user.email;
+    initApp();
+  } else {
+    currentUser = null;
+    $('loginScreen').classList.remove('hidden');
+    $('mainApp').classList.add('hidden');
+  }
+});
+
+// ── FIRESTORE ──
+const userDoc = key => doc(db, 'users', currentUser.uid, 'days', key);
+
+async function loadToday() {
+  setSyncStatus('syncing', 'Memuat data...');
+  try {
+    const snap = await getDoc(userDoc(todayKey));
+    todayData = snap.exists()
+      ? { habits:{}, notes:{}, log:{}, ...snap.data() }
+      : { habits:{}, notes:{}, log:{} };
+    setSyncStatus('online', 'Tersinkron ☁️');
+  } catch(e) {
+    setSyncStatus('error', 'Gagal memuat');
+    console.error(e);
+  }
+}
+
+async function saveToDB() {
+  if (!currentUser) return;
+  setSyncStatus('syncing', 'Menyimpan...');
+  try {
+    await setDoc(userDoc(todayKey), { ...todayData, updatedAt: new Date().toISOString() });
+    setSyncStatus('online', 'Tersimpan ☁️');
+  } catch(e) {
+    setSyncStatus('error', 'Gagal menyimpan');
+    console.error(e);
+  }
+}
+
+function autoSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveToDB, 1500);
+}
+
+// ── INIT ──
+async function initApp() {
+  buildHabits();
+  $('dateDisplay').textContent = today.toLocaleDateString('id-ID', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  await loadToday();
+  renderToday();
+  updateProgress();
+  renderWeek();
+  updateStreak();
+  attachListeners();
+}
+
+function buildHabits() {
+  const list = $('habitsList');
+  list.innerHTML = '';
+  HABITS.forEach(h => {
+    const card = document.createElement('div');
+    card.className = 'habit-card';
+    card.id = 'card-' + h.id;
+    card.innerHTML = `
+      <div class="habit-top">
+        <div class="habit-icon">${h.icon}</div>
+        <div class="habit-body">
+          <div class="habit-title">${h.title}</div>
+          <div class="habit-sub">${h.sub}</div>
+        </div>
+        <div class="habit-check" id="check-${h.id}"><span class="check-icon">✓</span></div>
+      </div>
+      <div class="note-area" id="note-${h.id}">
+        <textarea class="note-input" id="input-${h.id}" placeholder="${h.placeholder}" rows="2"></textarea>
+      </div>`;
+    card.addEventListener('click', e => {
+      if (e.target.tagName === 'TEXTAREA') return;
+      toggleHabit(h.id, card);
+    });
+    list.appendChild(card);
+  });
+}
+
+function renderToday() {
+  HABITS.forEach(h => {
+    if (todayData.habits[h.id]) {
+      $('card-' + h.id).classList.add('done');
+      $('note-' + h.id).classList.add('open');
+    }
+    if (todayData.notes[h.id]) $('input-' + h.id).value = todayData.notes[h.id];
+  });
+  if (todayData.log) {
+    if (todayData.log.syukur) $('logSyukur').value = todayData.log.syukur;
+    if (todayData.log.gumul)  $('logGumul').value  = todayData.log.gumul;
+    if (todayData.log.besok)  $('logBesok').value  = todayData.log.besok;
+  }
+}
+
+function attachListeners() {
+  HABITS.forEach(h => {
+    $('input-' + h.id).addEventListener('input', e => {
+      todayData.notes[h.id] = e.target.value;
+      autoSave();
+    });
+  });
+  ['logSyukur','logGumul','logBesok'].forEach(id => {
+    const map = { logSyukur:'syukur', logGumul:'gumul', logBesok:'besok' };
+    $(id).addEventListener('input', e => {
+      todayData.log[map[id]] = e.target.value;
+      autoSave();
+    });
+  });
+  $('saveBtn').addEventListener('click', async () => {
+    const btn = $('saveBtn');
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
+    HABITS.forEach(h => {
+      const v = $('input-' + h.id).value.trim();
+      if (v) todayData.notes[h.id] = v;
+    });
+    todayData.log = {
+      syukur: $('logSyukur').value.trim(),
+      gumul:  $('logGumul').value.trim(),
+      besok:  $('logBesok').value.trim(),
+    };
+    await saveToDB();
+    btn.disabled = false;
+    btn.textContent = 'Simpan Hari Ini ✦';
+    showToast('Disimpan! 1% lebih baik hari ini 🌿');
+    renderWeek();
+  });
+  $('historyToggle').addEventListener('click', toggleHistory);
+}
+
+function toggleHabit(id, card) {
+  todayData.habits[id] = !todayData.habits[id];
+  if (todayData.habits[id]) {
+    card.classList.add('done', 'just-done');
+    setTimeout(() => card.classList.remove('just-done'), 400);
+    $('note-' + id).classList.add('open');
+  } else {
+    card.classList.remove('done');
+    $('note-' + id).classList.remove('open');
+  }
+  updateProgress();
+  autoSave();
+}
+
+function updateProgress() {
+  const done = Object.values(todayData.habits).filter(Boolean).length;
+  $('doneCount').textContent = done;
+  $('ringFill').style.strokeDashoffset = 226 - (done / 5) * 226;
+  const msgs = [
+    ['Hari ini menanti',   'Mulai dengan satu kebiasaan kecil.'],
+    ['Sudah mulai!',       'Satu langkah lebih jauh dari kemarin.'],
+    ['Bagus brader!',      'Lebih dari setengah perjalanan hari ini.'],
+    ['Hampir selesai!',    'Tinggal sedikit lagi. Lu bisa.'],
+    ['Luar biasa!',        'Empat dari lima. Ini membentuk karakter.'],
+    ['Hari ini sempurna 🔥','Ini cerita hidup yang berbeda.'],
+  ];
+  $('progressTitle').textContent = msgs[done][0];
+  $('progressSub').textContent   = msgs[done][1];
+}
+
+async function renderWeek() {
+  const row = $('weekRow');
+  row.innerHTML = '';
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().split('T')[0];
+    let done = 0;
+    if (i === 0) {
+      done = Object.values(todayData.habits).filter(Boolean).length;
+    } else {
+      try {
+        const s = await getDoc(userDoc(key));
+        if (s.exists()) done = Object.values(s.data().habits || {}).filter(Boolean).length;
+      } catch(e) {}
+    }
+    const dot = document.createElement('div');
+    dot.className = 'week-dot' + (i===0 ? ' today' : '') + (done===5 ? ' full' : done>0 ? ' logged' : '');
+    dot.innerHTML = `<span class="wd-day">${DAYS[d.getDay()]}</span><span class="wd-num">${d.getDate()}</span>`;
+    dot.title = `${done}/5 kebiasaan`;
+    row.appendChild(dot);
+  }
+}
+
+async function updateStreak() {
+  let streak = 0;
+  const d = new Date(today);
+  for (let i = 0; i < 90; i++) {
+    const key = d.toISOString().split('T')[0];
+    try {
+      const s = await getDoc(userDoc(key));
+      if (!s.exists()) break;
+      if (Object.values(s.data().habits || {}).filter(Boolean).length === 0) break;
+      streak++;
+    } catch(e) { break; }
+    d.setDate(d.getDate() - 1);
+  }
+  $('streakCount').textContent = streak;
+}
+
+async function toggleHistory() {
+  const list = $('historyList');
+  const isOpen = list.classList.toggle('open');
+  $('histArrow').textContent = isOpen ? '▴' : '▾';
+  if (!isOpen) return;
+  list.innerHTML = '<p style="font-size:13px;color:var(--muted);text-align:center;padding:16px 0">Memuat riwayat...</p>';
+  try {
+    const q = query(
+      collection(db, 'users', currentUser.uid, 'days'),
+      orderBy('updatedAt', 'desc'),
+      limit(14)
+    );
+    const snaps = await getDocs(q);
+    list.innerHTML = '';
+    if (snaps.empty) {
+      list.innerHTML = '<p style="font-size:13px;color:var(--muted);text-align:center;padding:16px 0">Belum ada riwayat. Mulai hari ini! 🌱</p>';
+      return;
+    }
+    snaps.forEach(snap => {
+      const e    = snap.data();
+      const key  = snap.id;
+      const doneH = HABITS.filter(h => e.habits && e.habits[h.id]);
+      const date  = new Date(key + 'T12:00:00');
+      let logsHtml = '';
+      if (e.log) {
+        if (e.log.syukur) logsHtml += `<div class="history-log-item"><strong>🙏</strong> ${esc(e.log.syukur)}</div>`;
+        if (e.log.gumul)  logsHtml += `<div class="history-log-item"><strong>💭</strong> ${esc(e.log.gumul)}</div>`;
+        if (e.log.besok)  logsHtml += `<div class="history-log-item"><strong>🎯</strong> ${esc(e.log.besok)}</div>`;
+      }
+      const item = document.createElement('div');
+      item.className = 'history-item';
+      item.innerHTML = `
+        <div class="history-date">${date.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'})}</div>
+        <div class="history-habits">
+          ${doneH.map(h=>`<span class="history-tag">${h.icon} ${h.title}</span>`).join('')}
+          ${doneH.length===0?'<span style="font-size:12px;color:var(--muted)">Tidak ada kebiasaan tercatat</span>':''}
+        </div>
+        ${logsHtml}`;
+      list.appendChild(item);
+    });
+  } catch(e) {
+    list.innerHTML = '<p style="font-size:13px;color:#e07070;text-align:center;padding:16px 0">Gagal memuat riwayat.</p>';
+    console.error(e);
+  }
+}
+</script>
+</body>
+</html>
